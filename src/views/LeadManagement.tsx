@@ -3711,9 +3711,8 @@ export function LeadManagement() {
           </div>
         </div>
 
-        {/* Tìm kiếm (gọn) + Công cụ cạnh nhau; nguồn nhập / tạo mới bên phải. */}
-        <div className="flex flex-wrap items-end gap-2.5">
-          <div className="flex min-w-0 items-end gap-2">
+        {/* Mỗi cụm giữ bề rộng riêng và xuống dòng — không co khung kẻo nút đè nhau. */}
+        <div className="flex flex-wrap items-end gap-x-2.5 gap-y-2">
             <label className={`${LEAD_FILTER_LABEL} w-[min(100%,16rem)] shrink-0`}>
               <span>Tìm kiếm</span>
               <span className="relative block">
@@ -3749,7 +3748,7 @@ export function LeadManagement() {
                 onClick={() => setWorkspaceToolsOpen((v) => !v)}
                 className={[
                   LEAD_BTN,
-                  'min-h-8 px-2.5 font-bold shadow-md',
+                  'min-h-8 shrink-0 whitespace-nowrap px-2.5 font-bold shadow-md',
                   workspaceToolsOpen
                     ? 'border-amber-700 bg-amber-600 text-white hover:bg-amber-700'
                     : 'border-amber-500 bg-amber-400 text-amber-950 ring-2 ring-amber-300/80 hover:bg-amber-300',
@@ -3781,7 +3780,7 @@ export function LeadManagement() {
                 <button
                   type="button"
                   onClick={() => setArchivePanelOpen(true)}
-                  className={`${LEAD_BTN} min-h-8 border-slate-700 bg-slate-800 px-2.5 font-bold text-white hover:bg-slate-700`}
+                  className={`${LEAD_BTN} min-h-8 shrink-0 whitespace-nowrap border-slate-700 bg-slate-800 px-2.5 font-bold text-white hover:bg-slate-700`}
                   title="Cất hồ sơ theo năm / đợt / chiến dịch — không còn trong thao tác hàng ngày"
                 >
                   <Archive className="h-3.5 w-3.5 shrink-0" aria-hidden />
@@ -3789,8 +3788,7 @@ export function LeadManagement() {
                 </button>
               </div>
             ) : null}
-          </div>
-          <div className="min-w-0 shrink-0">
+          <div className="shrink-0">
             <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
               Nguồn nhập
               {intakeOriginTab === 'public_portal' && (loading || loadingPage) ? (
@@ -3799,7 +3797,7 @@ export function LeadManagement() {
                 </span>
               ) : null}
             </p>
-            <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Nguồn nhập hồ sơ">
+            <div className="flex flex-nowrap gap-1.5" role="tablist" aria-label="Nguồn nhập hồ sơ">
               {LEAD_INTAKE_ORIGIN_TABS.map((origin) => {
                 const selected = intakeOriginTab === origin
                 const tone =
@@ -3819,7 +3817,7 @@ export function LeadManagement() {
                     title={leadIntakeOriginHint(origin)}
                     onClick={() => applyIntakeOriginTab(origin)}
                     className={[
-                      'min-h-9 rounded-lg border px-2.5 py-1.5 text-xs font-bold leading-snug transition',
+                      'min-h-9 shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-bold leading-snug transition',
                       tone,
                     ].join(' ')}
                   >
@@ -3829,7 +3827,7 @@ export function LeadManagement() {
               })}
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             {canCreateManualLead && configured && db ? (
               <button
                 type="button"
@@ -3837,7 +3835,7 @@ export function LeadManagement() {
                   setCreateLeadNotice(null)
                   setCreateLeadOpen(true)
                 }}
-                className={`${LEAD_BTN} border-emerald-500 bg-indigo-600 text-white hover:bg-indigo-700`}
+                className={`${LEAD_BTN} shrink-0 whitespace-nowrap border-emerald-500 bg-indigo-600 text-white hover:bg-indigo-700`}
                 title="Tạo hồ sơ ứng viên mới"
               >
                 <UserPlus className="h-4 w-4 shrink-0" aria-hidden />
@@ -3849,7 +3847,7 @@ export function LeadManagement() {
               disabled={!rowsForExcelExport.length}
               onClick={handleExportEvaluated}
               title="Tải Excel đầy đủ hồ sơ đang hiện sau tìm / lọc"
-              className={`${LEAD_BTN} border-emerald-400 bg-emerald-50 text-emerald-950 hover:border-emerald-500 hover:bg-emerald-100 disabled:opacity-40`}
+              className={`${LEAD_BTN} shrink-0 whitespace-nowrap border-emerald-400 bg-emerald-50 text-emerald-950 hover:border-emerald-500 hover:bg-emerald-100 disabled:opacity-40`}
             >
               <Download className="h-4 w-4 shrink-0" aria-hidden />
               Tải Excel
