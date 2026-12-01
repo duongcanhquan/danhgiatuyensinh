@@ -1,8 +1,9 @@
-import { useState } from 'react'
-import { Headphones, Phone } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Headphones, Phone, PhoneCall } from 'lucide-react'
 import type { LeadWorkMode, OmicallCallTarget } from '../types'
 import { useOmicallOptional } from '../contexts/OmicallProvider'
 import { normalizePhoneForDial } from '../utils/omicallConfig'
+import { prefersNativePhoneDial } from '../utils/preferNativePhoneDial'
 
 type Props = {
   leadId: string
@@ -33,6 +34,11 @@ const PRIMARY_BTN =
 const SECONDARY_BTN =
   'inline-flex h-11 min-h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50'
 
+/**
+ * Nút gọi hồ sơ.
+ * - Điện thoại / cảm ứng: ưu tiên `tel:` (máy điện thoại) — WebRTC OMICall thường treo «Chờ tổng đài» trên mobile.
+ * - Máy tính: ưu tiên softphone / máy bàn; vẫn có nút «Gọi máy» khi cần.
+ */
 export function OmicallCallButton({
   leadId,
   leadName,
@@ -47,6 +53,7 @@ export function OmicallCallButton({
   const [busy, setBusy] = useState<'sdk' | 'c2c' | null>(null)
   const [err, setErr] = useState<string | null>(null)
 
+  const preferNative = useMemo(() => prefersNativePhoneDial(), [])
   const dialable = Boolean(normalizePhoneForDial(phone))
   const nativeHref = nativeDialHref(phone)
   const omicallEnabled = omicall?.config.enabled === true
@@ -59,33 +66,41 @@ export function OmicallCallButton({
     !disabled &&
     !useDeskMode
   const canClick2 = Boolean(omicall?.canClick2Call) && dialable && !disabled
-  const canUse = (useDeskMode ? canClick2 : canSdk) || (!canSdk && canClick2)
-  const showDeskButton = canClick2 && !useDeskMode && canSdk
-  const useTelFallback = Boolean(nativeHref && !disabled && !canUse && !canClick2)
-  const showButton = dialable || Boolean(String(phone ?? '').trim())
+  const softphoneAvailable = (useDeskMode ? canClick2 : canSdk) || (!canSdk && canClick2)
+
+  /** Luôn cho phép gọi bằng máy khi có số — đặc biệt quan trọng trên điện thoại. */
+  const canNative = Boolean(nativeHref && !disabled && dialable)
+
+  /**
+   * Primary:
+   * - Mobile + có tel → luôn tel (đáng tin nhất)
+   * - Desktop desk mode → click2call
+   * - Desktop softphone sẵn sàng → SDK
+   * - Còn lại: tel nếu có, không thì softphone / disabled
+   */
+  const primaryIsNative = canNative && (preferNative || !softphoneAvailable)
+  const primaryIsSoftphone = !primaryIsNative && softphoneAvailable
+  const showNativeSecondary = canNative && primaryIsSoftphone
+  const showDeskSecondary = canClick2 && !useDeskMode && canSdk && !preferNative
 
   const callInput = { leadId, leadName, phone, target, workMode }
 
   const titleSdk = omicall?.canCall
     ? 'Gọi qua micro trình duyệt'
     : sipConnecting
-      ? 'Đang kết nối tổng đài — bấm sẽ chờ rồi gọi'
+      ? 'Đang kết nối tổng đài — bấm sẽ chờ rồi gọi (trên điện thoại nên dùng «Gọi máy»)'
       : omicallEnabled && dialable
         ? omicall?.connectionLabel || 'Chờ tổng đài sẵn sàng'
         : 'Chưa gọi được qua micro'
 
   const titleDesk = 'Gọi máy bàn / app nội bộ'
+  const titleNative = 'Gọi bằng ứng dụng Điện thoại của máy này'
 
-  const primaryLabel =
-    busy === 'sdk' || busy === 'c2c'
-      ? 'Đang gọi…'
-      : useDeskMode
-        ? 'Gọi'
-        : canSdk || canClick2 || useTelFallback
-          ? 'Gọi'
-          : dialable
-            ? 'Chờ…'
-            : '—'
+  let primaryLabel = '—'
+  if (busy) primaryLabel = 'Đang gọi…'
+  else if (primaryIsNative) primaryLabel = 'Gọi máy'
+  else if (primaryIsSoftphone) primaryLabel = 'Gọi'
+  else if (dialable && omicallEnabled) primaryLabel = 'Chờ…'
 
   const runSdk = async () => {
     if (!omicall || !canSdk) return
@@ -113,18 +128,19 @@ export function OmicallCallButton({
     }
   }
 
-  const onPrimaryClick = () => {
+  const onSoftphoneClick = () => {
     if (useDeskMode || (!canSdk && canClick2)) void runClick2()
     else void runSdk()
   }
 
-  if (!showButton) return null
+  if (!dialable && !String(phone ?? '').trim()) return null
 
-  const primaryReady = canUse || useTelFallback
   const primaryClass = [
     PRIMARY_BTN,
-    primaryReady
-      ? 'border border-emerald-600 bg-indigo-600 text-white hover:bg-indigo-700'
+    primaryIsNative || primaryIsSoftphone
+      ? primaryIsNative
+        ? 'border border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700'
+        : 'border border-emerald-600 bg-indigo-600 text-white hover:bg-indigo-700'
       : dialable && omicallEnabled
         ? 'border border-amber-300 bg-amber-50 text-amber-900'
         : 'border border-slate-200 bg-slate-100 text-slate-400',
@@ -133,14 +149,19 @@ export function OmicallCallButton({
     .filter(Boolean)
     .join(' ')
 
+  const secondaryClass = `${SECONDARY_BTN} border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100`
   const deskClass = `${SECONDARY_BTN} border-violet-300 bg-violet-50 text-violet-900 hover:bg-violet-100`
 
   const helperText =
     err ||
-    (!canUse && omicallEnabled && dialable && !canClick2 ? omicall?.connectionLabel : '') ||
-    (!canUse && !omicallEnabled && dialable ? 'Chưa bật tổng đài — dùng gọi điện thoại.' : '')
-
-  const primaryTitle = useDeskMode || (!canSdk && canClick2) ? titleDesk : titleSdk
+    (preferNative && softphoneAvailable
+      ? 'Điện thoại: «Gọi máy» mở ứng dụng gọi. Micro trình duyệt thường không ổn định trên mobile.'
+      : '') ||
+    (!softphoneAvailable && omicallEnabled && dialable && canNative && !preferNative
+      ? omicall?.connectionLabel || 'Tổng đài chưa sẵn sàng — vẫn gọi được bằng «Gọi máy».'
+      : '') ||
+    (!omicallEnabled && dialable && canNative ? 'Gọi bằng ứng dụng điện thoại của máy.' : '') ||
+    (showDeskSecondary ? 'Micro: nút chính · Máy bàn/app: nút phụ.' : '')
 
   const primaryInner = (
     <>
@@ -149,29 +170,40 @@ export function OmicallCallButton({
     </>
   )
 
-  const primaryControl =
-    canUse || (dialable && omicallEnabled && canClick2 && !useDeskMode) ? (
-      <button
-        type="button"
-        title={primaryTitle}
-        disabled={Boolean(busy) || (!canUse && !canClick2)}
-        onClick={onPrimaryClick}
-        className={primaryClass}
-        aria-label={`Gọi ${primaryTitle}`}
-      >
-        {primaryInner}
-      </button>
-    ) : useTelFallback ? (
-      <a href={nativeHref!} title="Gọi bằng điện thoại" className={primaryClass} aria-label="Gọi điện">
-        {primaryInner}
-      </a>
-    ) : (
-      <button type="button" title={primaryTitle} disabled className={primaryClass} aria-label={primaryTitle}>
-        {primaryInner}
-      </button>
-    )
+  const primaryControl = primaryIsNative ? (
+    <a href={nativeHref!} title={titleNative} className={primaryClass} aria-label={titleNative}>
+      {primaryInner}
+    </a>
+  ) : primaryIsSoftphone ? (
+    <button
+      type="button"
+      title={useDeskMode || (!canSdk && canClick2) ? titleDesk : titleSdk}
+      disabled={Boolean(busy)}
+      onClick={onSoftphoneClick}
+      className={primaryClass}
+      aria-label={useDeskMode || (!canSdk && canClick2) ? titleDesk : titleSdk}
+    >
+      {primaryInner}
+    </button>
+  ) : (
+    <button type="button" title={titleSdk} disabled className={primaryClass} aria-label={titleSdk}>
+      {primaryInner}
+    </button>
+  )
 
-  const deskControl = showDeskButton ? (
+  const nativeSecondary = showNativeSecondary ? (
+    <a
+      href={nativeHref!}
+      title={titleNative}
+      className={secondaryClass}
+      aria-label={titleNative}
+    >
+      <PhoneCall className="h-5 w-5" strokeWidth={2.25} aria-hidden />
+      <span className="sr-only">Gọi máy</span>
+    </a>
+  ) : null
+
+  const deskControl = showDeskSecondary ? (
     <button
       type="button"
       title={titleDesk}
@@ -194,6 +226,7 @@ export function OmicallCallButton({
     <span className="flex min-w-0 flex-col items-stretch">
       <span className={rowClass}>
         {primaryControl}
+        {nativeSecondary}
         {deskControl}
       </span>
       {helperText ? (
